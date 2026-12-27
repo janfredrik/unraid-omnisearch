@@ -2,8 +2,8 @@
 <!DOCTYPE PLUGIN [
 <!ENTITY name      "omnisearch">
 <!ENTITY author    "perez-anthony-j">
-<!ENTITY version   "2026.12.20">
-<!ENTITY sha256    "b9ab2e893f79df65320866c4443e24f1ef9696debd4284bd59c79a42694b5a7e">
+<!ENTITY version   "2026.12.26">
+<!ENTITY sha256    "24bffb8d3e5c13261e844dae4ddaef46d788b2f7b5b2be0072559f01a45af9d1">
 <!ENTITY gitURL    "https://raw.githubusercontent.com/perez-anthony-j/unraid-omnisearch/main">
 <!ENTITY pluginURL "&gitURL;/&name;.plg">
 <!ENTITY pkgURL    "https://github.com/perez-anthony-j/unraid-omnisearch/releases/download/&version;/&name;-&version;.txz">
@@ -13,10 +13,11 @@
 
 <CHANGES>
 ###&version;
-- INTERNAL: Add screenshots to the Community Applications entry.
-- Fixed: the rows in Display order on the settings page were not aligned.
-- The plugin's update address uses the new GitHub account name. No change to the plugin.
-- The support link on the Plugins page opens the support thread on the Unraid forums.
+- Added a search button for phones and tablets, next to the Back To Top arrow. To hide it, use Mobile search
+  button on the settings page.
+- On phones: the first tap on a result selects it and shows its actions, the actions use the full width of the
+  row, and the keyboard hints do not show.
+- On phones: the search box is at the top of the screen and stays above the on-screen keyboard.
 </CHANGES>
 
 <FILE Run="/bin/bash">

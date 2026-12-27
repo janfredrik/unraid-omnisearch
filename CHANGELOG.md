@@ -3,6 +3,14 @@
 Versions are release dates (`YYYY.MM.DD`, with a letter for a second release on one day): Unraid compares
 plugin versions as text. Each release's section becomes its change notes in Unraid's plugin manager.
 
+## 2026.12.26
+
+- Added a search button for phones and tablets, next to the Back To Top arrow. To hide it, use Mobile search
+  button on the settings page.
+- On phones: the first tap on a result selects it and shows its actions, the actions use the full width of the
+  row, and the keyboard hints do not show.
+- On phones: the search box is at the top of the screen and stays above the on-screen keyboard.
+
 ## 2026.12.20
 
 - INTERNAL: Add screenshots to the Community Applications entry.
