@@ -233,8 +233,11 @@ shows only image URLs and plain icon classes as icons, and opens only the Docker
   time that `index.php` takes (about 0.75 s), which the browser cache hides.
 - VM actions reuse `dynamix.vm.manager/include/VMajax.php`, as the VMs tab does.
 - Compose Manager has no link to its editor. Edit YAML and Edit ENV open its page with the stack in the URL hash, and
-  `openComposeEditor()` calls its own functions: `openEditorModalByProject()` (Compose Manager Plus), or
-  `editComposeFile()` and `editEnv()` (the original). A Compose Manager update can break this; Omnisearch then shows a message.
+  `openComposeEditor()` calls Compose Manager's functions: `openEditorModalByProject()` (Compose Manager Plus), or
+  `editComposeFile()` and `editEnv()` (the original). It opens only a link that was picked in the search box
+  (`sessionStorage` remembers it), because any site can link to that hash. A Compose Manager update can break this.
+  Omnisearch shows a message when the function is missing or, in the original, when the stack is not on the page. It
+  cannot detect other failures: the functions do not report them.
 - `DockerTemplates::getAllInfo()` resolves WebUI URLs (`[IP]`, `[PORT:x]`) and icons like the Docker tab.
 
 ### Translations

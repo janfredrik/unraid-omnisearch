@@ -15,11 +15,12 @@ const eq = (a, b, msg) => ok(JSON.stringify(a) === JSON.stringify(b), `${msg}: $
 const tests = [];
 const test = (name, fn) => tests.push([name, fn]);
 
-function boot({ cache, recent, cfg = {}, body = '', hash = '', globals = {} } = {}) {
+function boot({ cache, recent, cfg = {}, body = '', hash = '', picked = hash, globals = {} } = {}) {
   const dom = new JSDOM(`<!DOCTYPE html><body>${body}</body>`, { url: 'http://tower.local/Dashboard' + hash, runScripts: 'outside-only', pretendToBeVisual: true });
   const w = dom.window;
   Object.assign(w, globals);
   if (cache) w.localStorage.setItem('omnisearch.index.v2', JSON.stringify(cache));
+  if (picked) w.sessionStorage.setItem('omnisearch.compose', picked);
   if (recent) w.localStorage.setItem('omnisearch.recent', JSON.stringify(recent));
   w.requestIdleCallback = fn => w.setTimeout(fn, 0);
   w.eval(fs.readFileSync(JQ, 'utf8'));
@@ -679,9 +680,34 @@ test('compose links open the editor of Compose Manager Plus, once', async () => 
   await loaded(t);
   eq(calls, [['oauth2-proxy', 'OAuth & proxy', 'env']], 'folder, display name and tab');
   eq(t.w.location.hash, '', 'the hash is removed, so a reload does not open it again');
-  t.w.location.hash = '#omni-compose&folder=b&name=b&file=compose';
+  const url = '/Dashboard#omni-compose&folder=b&name=B+%26+b&file=compose';
+  const ct = item('container:b', 'b', { url: '', actions: [{ id: 'editCompose', label: 'Edit YAML', url }] });
+  for (const n of [2, 3]) {
+    t.w.omnisearch.open();
+    await t.answer(t.server.index.pop(), index([], { items: [ct] }));
+    t.type('b'); t.key('Enter');
+    await new Promise(r => t.w.setTimeout(r, 20));
+    eq([calls.length, calls[n - 1]], [n, ['b', 'B & b', 'compose']], 'the action picked on the Compose page itself');
+  }
+});
+
+test('a compose link that was not picked in the search box does nothing', async () => {
+  const calls = [];
+  const globals = { openEditorModalByProject: (...a) => calls.push(a) };
+  const foreign = '#omni-compose&folder=evil&name=evil&file=env';
+  for (const picked of ['', '#omni-compose&folder=a&name=a&file=env']) {
+    const t = boot({ hash: foreign, picked, globals });
+    await loaded(t);
+    ok(!t.q('#omni-overlay'), 'no message');
+  }
+  const t = boot({ globals });
+  await loaded(t);
+  t.w.location.hash = foreign;
   await new Promise(r => t.w.setTimeout(r, 20));
-  eq(calls[1], ['b', 'b', 'compose'], 'a link followed on the Compose page itself');
+  const bare = boot({ hash: '#omni-compose&file=env', globals });
+  await loaded(bare);
+  ok(!bare.q('#omni-overlay'), 'no folder: no message');
+  eq(calls, [], 'the editor stays closed');
 });
 
 test('compose links open the editor of the original Compose Manager', async () => {
@@ -704,6 +730,12 @@ test('a compose link without an editor says so', async () => {
   const t = boot({ hash: '#omni-compose&folder=a&name=a&file=env' });
   await loaded(t);
   ok(t.status().includes('did not open the file for a'), 'message: ' + t.status());
+  const calls = [];
+  const gone = boot({ hash: '#omni-compose&folder=gone&name=Gone&file=compose', globals: { editComposeFile: id => calls.push(id) },
+    body: '<span class="ca_nameEdit" id="namea" data-scriptname="a"></span>' });
+  await loaded(gone);
+  ok(gone.status().includes('did not open the file for Gone'), 'original Compose Manager without a row for the stack: ' + gone.status());
+  eq([calls, gone.w.location.hash], [[], ''], 'nothing opens and the hash is removed');
   const other = boot({ hash: '#other' });
   await loaded(other);
   eq(other.w.location.hash, '#other', 'other hashes are left alone');

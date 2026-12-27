@@ -271,6 +271,7 @@
     $row.find('.omni-ask-text').one('animationend', finish);
     setTimeout(finish, ASK_LEAVE_MAX_MS);
   }
+  const COMPOSE_HASH = '#omni-compose&', COMPOSE_KEY = 'omnisearch.compose';
   function perform(it, a) {
     addRecent(it);
     if (a.docker) dockerEvent(it, a);
@@ -282,6 +283,7 @@
       const url = safeUrl(a.url || it.url);
       if (!url) return console.warn('omnisearch: link refused', a.url || it.url);
       close();
+      if (url.includes(COMPOSE_HASH)) try { sessionStorage.setItem(COMPOSE_KEY, url.slice(url.indexOf('#'))); } catch (e) {}
       if (a.newTab) window.open(url, '_blank', 'noopener'); else location.assign(url);
     }
   }
@@ -512,10 +514,17 @@
 
   // Compose Manager has no link to its editor, so the Edit YAML and Edit ENV links carry the stack in the hash.
   function openComposeEditor() {
-    if (!location.hash.startsWith('#omni-compose&')) return;
+    if (!location.hash.startsWith(COMPOSE_HASH)) return;
+    // Any site can link to this hash, so open only the link that the user picked in the search box. The page cannot
+    // confirm the stack instead: Compose Manager Plus loads its rows after the page.
+    try {
+      if (sessionStorage.getItem(COMPOSE_KEY) !== location.hash) return;
+      sessionStorage.removeItem(COMPOSE_KEY);
+    } catch (e) { return; }
     const p = new URLSearchParams(location.hash.slice(1)), folder = p.get('folder'), name = p.get('name') || folder;
+    if (!folder) return;
     const file = p.get('file') === 'env' ? 'env' : 'compose';
-    // Without this, a reload opens the editor again.
+    // Without this, picking the same action again on this page does not change the hash.
     history.replaceState(history.state, '', location.pathname + location.search);
     try {
       // Compose Manager Plus, then the original Compose Manager.

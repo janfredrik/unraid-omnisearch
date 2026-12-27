@@ -103,6 +103,18 @@ function omni_pages(array $site, array $tree, callable $enabled, string $docroot
   return $items;
 }
 
+// Compose Manager has two pages, and its settings enable one of them.
+function omni_compose_url(array $site, array $tree, callable $enabled): string {
+  foreach (['Compose', 'compose.manager'] as $page)
+    if (isset($site[$page], $tree[$page]) && $enabled($site[$page])) return $tree[$page]['url'];
+  return '';
+}
+
+// The settings page of Compose Manager can save the folder empty.
+function omni_compose_root(array $cfg): string {
+  return rtrim(($cfg['PROJECTS_FOLDER'] ?? '') ?: '/boot/config/plugins/compose.manager/projects', '/');
+}
+
 // Compose Manager names a stack by its folder, which can differ from the Compose project name. The folder's
 // "indirect" file points to Compose files that are somewhere else.
 function omni_compose_folders(string $root): array {
@@ -112,10 +124,9 @@ function omni_compose_folders(string $root): array {
     $folder = basename($path);
     $name = $read('name');
     $stack = ['folder' => $folder, 'name' => $name !== '' ? $name : $folder];
-    $stacks[$path] = $stack;
-    $indirect = rtrim($read('indirect'), '/');
     // Two stacks that share one directory cannot be told apart: offer no edit.
-    if ($indirect !== '') $stacks[$indirect] = array_key_exists($indirect, $stacks) ? null : $stack;
+    foreach (array_unique(array_filter([$path, rtrim($read('indirect'), '/')])) as $dir)
+      $stacks[$dir] = array_key_exists($dir, $stacks) ? null : $stack;
   }
   return $stacks;
 }
