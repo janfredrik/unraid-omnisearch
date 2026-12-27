@@ -52,7 +52,27 @@ eq([$act($cts[0], 'stop')['docker'], $act($cts[0], 'stop')['confirm']], ['stop',
 eq($cts[1]['url'], '', 'a WebUI that is not http(s) is dropped');
 $evil = omni_containers([['Name' => 'x', 'Running' => true, 'Image' => 'x', 'Id' => '1']], ['x' => ['shell' => 'sh; rm -rf /']]);
 eq($act($evil[0], 'console')['terminal'][2], 'sh', 'a shell that is not a plain command name is replaced by sh');
-$all = array_merge($all, $cts);
+$tpl = '/boot/config/plugins/dockerMan/templates-user/my-plex app.xml';
+$ct = fn($name) => ['Name' => $name, 'Running' => false, 'Image' => 'x', 'Id' => '1'];
+$edit = omni_containers([$ct('plex'), $ct('other')], ['plex' => ['template' => $tpl], 'other' => ['template' => false]], '/Docker');
+eq($act($edit[0], 'edit')['url'], '/Docker/UpdateContainer?xmlTemplate=edit:/boot/config/plugins/dockerMan/templates-user/my-plex%20app.xml', 'edit opens the template');
+eq($ids($edit[1]), ['logs', 'start'], 'no template: no edit');
+
+$root2 = "$dir/projects"; $far = "$dir/far"; $shared = "$dir/shared";
+foreach (['Immich', 'oauth2-proxy', 'far', 'a', 'b'] as $f) mkdir("$root2/$f", 0777, true);
+file_put_contents("$root2/oauth2-proxy/name", "OAuth & proxy\n");
+file_put_contents("$root2/far/indirect", "$far/\n");
+file_put_contents("$root2/a/indirect", $shared); file_put_contents("$root2/b/indirect", $shared);
+$raw = fn($name, $wd) => ['Names' => ["/$name"], 'Labels' => $wd === null ? [] : ['com.docker.compose.project.working_dir' => $wd]];
+$stacks = omni_compose_stacks([$raw('immich', "$root2/Immich"), $raw('oauth', "$root2/oauth2-proxy"), $raw('far', $far),
+  $raw('shared', $shared), $raw('cli', '/root/x'), $raw('plain', null)], omni_compose_folders($root2));
+eq($stacks, ['immich' => ['folder' => 'Immich', 'name' => 'Immich'], 'oauth' => ['folder' => 'oauth2-proxy', 'name' => 'OAuth & proxy'],
+  'far' => ['folder' => 'far', 'name' => 'far']], 'stack from the working directory, not the project name; ambiguous and unknown ones left out');
+$comp = omni_containers([$ct('oauth'), $ct('plain')], [], '/Docker', $stacks, '/Docker/compose.manager');
+eq($ids($comp[0]), ['logs', 'start', 'editCompose', 'editEnv'], 'compose container actions');
+eq($act($comp[0], 'editEnv')['url'], '/Docker/compose.manager#omni-compose&folder=oauth2-proxy&name=OAuth+%26+proxy&file=env', 'the link names the stack and the file');
+eq($ids(omni_containers([$ct('oauth')], [], '/Docker', $stacks)[0]), ['logs', 'start'], 'no Compose page: no compose edit');
+$all = array_merge($all, $cts, $edit, $comp);
 
 echo "# VMs\n";
 $vm = fn($name, $state, $url = '', $web = false) => ['name' => $name, 'uuid' => "uuid-$name", 'state' => $state, 'icon' => 'fa-windows', 'description' => '', 'url' => $url, 'webConsole' => $web];

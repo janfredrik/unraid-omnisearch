@@ -510,5 +510,28 @@
   }
   if (cfg.touchButton) $(addTouchButton);
 
+  // Compose Manager has no link to its editor, so the Edit YAML and Edit ENV links carry the stack in the hash.
+  function openComposeEditor() {
+    if (!location.hash.startsWith('#omni-compose&')) return;
+    const p = new URLSearchParams(location.hash.slice(1)), folder = p.get('folder'), name = p.get('name') || folder;
+    const file = p.get('file') === 'env' ? 'env' : 'compose';
+    // Without this, a reload opens the editor again.
+    history.replaceState(history.state, '', location.pathname + location.search);
+    try {
+      // Compose Manager Plus, then the original Compose Manager.
+      if (typeof window.openEditorModalByProject === 'function') return window.openEditorModalByProject(folder, name, file);
+      const stack = $('.ca_nameEdit').get().find(el => el.getAttribute('data-scriptname') === folder);
+      const edit = window[file === 'env' ? 'editEnv' : 'editComposeFile'];
+      if (stack && typeof edit === 'function') return edit(stack.id);
+      console.warn('omnisearch: no Compose Manager editor for', folder);
+    } catch (e) { console.warn('omnisearch: the Compose Manager editor failed', e); }
+    open();
+    setStatus(t('composeEditFailed', name), 'error');
+  }
+  // Compose Manager prepares its editor in ready handlers. jQuery can run them after the load event, so queue behind them.
+  const openWhenReady = () => $(openComposeEditor);
+  if (document.readyState === 'complete') openWhenReady(); else window.addEventListener('load', openWhenReady, { once: true });
+  window.addEventListener('hashchange', openComposeEditor);
+
   window.omnisearch = { open, close, reload: () => loadIndex().then(() => rerender()), parseHotkey, hotkeyFromEvent, formatHotkey, isMac: IS_MAC };
 })();

@@ -46,8 +46,17 @@ if (!in_array('container', $unavailable, true)) require_once "$docroot/plugins/d
 if (!in_array('vm', $unavailable, true)) require_once "$docroot/plugins/dynamix.vm.manager/include/libvirt_helpers.php";
 
 $omniUrl = fn($page, $default) => omni_page_url($omniTree, $page, $default);
+// Compose Manager has two pages, and its settings enable one of them.
+$omniComposeUrl = '';
+foreach (['Compose', 'compose.manager'] as $omniPage)
+  if ($omniComposeUrl === '' && isset($site[$omniPage], $omniTree[$omniPage]) && omni_page_enabled($site[$omniPage])) $omniComposeUrl = $omniTree[$omniPage]['url'];
+function omni_compose_index(DockerClient $docker): array {
+  $root = parse_plugin_cfg('compose.manager')['PROJECTS_FOLDER'] ?? '/boot/config/plugins/compose.manager/projects';
+  return omni_compose_stacks($docker->getDockerJSON('/containers/json?all=1') ?: [], omni_compose_folders(rtrim($root, '/')));
+}
 $sources = [
-  'container' => fn() => omni_containers((new DockerClient())->getDockerContainers(), (new DockerTemplates())->getAllInfo()),
+  'container' => fn() => omni_containers((new DockerClient())->getDockerContainers(), (new DockerTemplates())->getAllInfo(),
+    $omniUrl('Docker', '/Docker'), $omniComposeUrl !== '' ? omni_compose_index(new DockerClient()) : [], $omniComposeUrl),
   'vm' => fn() => omni_vms(omni_vm_list($lv ?? throw new RuntimeException('libvirt is not loaded'), $domain_cfg ?? [], $_SERVER['HTTP_HOST'] ?? '', 'autov'),
     $omniUrl('VMs', '/VMs')),
   'share' => fn() => omni_shares(omni_state('shares'), $omniUrl('Shares', '/Shares')),

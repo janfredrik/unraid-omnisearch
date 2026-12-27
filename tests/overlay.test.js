@@ -15,9 +15,10 @@ const eq = (a, b, msg) => ok(JSON.stringify(a) === JSON.stringify(b), `${msg}: $
 const tests = [];
 const test = (name, fn) => tests.push([name, fn]);
 
-function boot({ cache, recent, cfg = {}, body = '' } = {}) {
-  const dom = new JSDOM(`<!DOCTYPE html><body>${body}</body>`, { url: 'http://tower.local/Dashboard', runScripts: 'outside-only', pretendToBeVisual: true });
+function boot({ cache, recent, cfg = {}, body = '', hash = '', globals = {} } = {}) {
+  const dom = new JSDOM(`<!DOCTYPE html><body>${body}</body>`, { url: 'http://tower.local/Dashboard' + hash, runScripts: 'outside-only', pretendToBeVisual: true });
   const w = dom.window;
+  Object.assign(w, globals);
   if (cache) w.localStorage.setItem('omnisearch.index.v2', JSON.stringify(cache));
   if (recent) w.localStorage.setItem('omnisearch.recent', JSON.stringify(recent));
   w.requestIdleCallback = fn => w.setTimeout(fn, 0);
@@ -669,6 +670,43 @@ test('VM actions: Console opens a new tab; stop and force stop ask first', async
      ['Force stop Enter', 'Cancel'], 'buttons: the action with its key, and the cancel ×');
   t.q('#omni-overlay .omni-ask-yes').dispatchEvent(new t.w.MouseEvent('mousedown', { bubbles: true }));
   eq(t.server.posts.length === 1 && t.server.posts[0].data.action, 'domain-destroy', 'a click on the button runs it');
+});
+
+const loaded = t => t.w.document.readyState === 'complete' ? t.settle() : new Promise(r => t.w.addEventListener('load', () => t.settle().then(r)));
+test('compose links open the editor of Compose Manager Plus, once', async () => {
+  const calls = [];
+  const t = boot({ hash: '#omni-compose&folder=oauth2-proxy&name=OAuth+%26+proxy&file=env', globals: { openEditorModalByProject: (...a) => calls.push(a) } });
+  await loaded(t);
+  eq(calls, [['oauth2-proxy', 'OAuth & proxy', 'env']], 'folder, display name and tab');
+  eq(t.w.location.hash, '', 'the hash is removed, so a reload does not open it again');
+  t.w.location.hash = '#omni-compose&folder=b&name=b&file=compose';
+  await new Promise(r => t.w.setTimeout(r, 20));
+  eq(calls[1], ['b', 'b', 'compose'], 'a link followed on the Compose page itself');
+});
+
+test('compose links open the editor of the original Compose Manager', async () => {
+  const calls = [];
+  const globals = { editComposeFile: id => calls.push(['yml', id]), editEnv: id => calls.push(['env', id]) };
+  const body = '<span class="ca_nameEdit" id="namea" data-scriptname="a"></span><span class="ca_nameEdit" id="nameb-c" data-scriptname="b.c"></span>';
+  for (const file of ['compose', 'env']) await loaded(boot({ hash: `#omni-compose&folder=b.c&name=x&file=${file}`, globals, body }));
+  eq(calls, [['yml', 'nameb-c'], ['env', 'nameb-c']], 'the row of the stack');
+});
+
+test('a compose link waits for the ready handlers of Compose Manager, which can run after load', async () => {
+  const calls = [];
+  const t = boot({ hash: '#omni-compose&folder=a&name=a&file=compose', body: '<span class="ca_nameEdit" id="namea" data-scriptname="a"></span>' });
+  t.$(() => { t.w.editComposeFile = id => calls.push(id); });
+  await loaded(t); await t.settle();
+  eq(calls, ['namea'], 'the editor opens');
+});
+
+test('a compose link without an editor says so', async () => {
+  const t = boot({ hash: '#omni-compose&folder=a&name=a&file=env' });
+  await loaded(t);
+  ok(t.status().includes('did not open the file for a'), 'message: ' + t.status());
+  const other = boot({ hash: '#other' });
+  await loaded(other);
+  eq(other.w.location.hash, '#other', 'other hashes are left alone');
 });
 
 test('recent: records opened items, leaves out favorites, Clear empties it', async () => {
