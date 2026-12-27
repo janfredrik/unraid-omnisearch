@@ -10,6 +10,10 @@ function omni_list_shown(array $cfg, string $list): bool {
   return ($cfg[strtoupper($list)] ?? '') !== 'no';
 }
 
+function omni_touch_button(array $cfg): bool {
+  return ($cfg['TOUCH_BUTTON'] ?? '') !== 'no';
+}
+
 function omni_defaults(): array {
   return parse_ini_file(__DIR__ . '/../default.cfg') ?: [];
 }

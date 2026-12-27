@@ -76,11 +76,13 @@ eq(omni_list_order(['ORDER' => 'recent,favorites']), ['recent', 'favorites'], 'o
 eq(omni_list_order(['ORDER' => 'bogus,recent,recent']), ['recent', 'favorites'], 'unknown and duplicate names dropped, missing added');
 eq(omni_list_order([]), ['favorites', 'recent'], 'no ORDER');
 ok(!omni_list_shown(['RECENT' => 'no'], 'recent') && omni_list_shown(['RECENT' => 'yes'], 'recent'), 'shown');
+ok(omni_touch_button([]) && omni_touch_button(['TOUCH_BUTTON' => 'yes']) && !omni_touch_button(['TOUCH_BUTTON' => 'no']), 'mobile search button: on unless "no"');
+eq(omni_defaults()['TOUCH_BUTTON'], 'yes', 'mobile search button: on by default');
 
 echo "# settings page matches en_US.json\n";
 $page = file_get_contents("$root/src/Omnisearch.page");
 preg_match_all('/_\((.+?)\)_/', $page, $m);
-eq(array_values(array_diff(array_unique($m[1]), $english, ['Apply', 'Done', 'Default'])), [], 'every _( )_ text is in en_US.json');
+eq(array_values(array_diff(array_unique($m[1]), $english, ['Apply', 'Done', 'Default', 'Yes', 'No'])), [], 'every _( )_ text is in en_US.json');
 preg_match_all('/^:(\w+_plug):\n(.*?)^:end$/ms', $page, $blocks, PREG_SET_ORDER);
 eq(array_combine(array_column($blocks, 1), array_map(fn($b) => rtrim($b[2], "\n"), $blocks)), $en['help'], 'help blocks match');
 
