@@ -303,7 +303,6 @@
     $overlay.on('touchstart touchend pointerdown', e => {
       if (e.type !== 'pointerdown' || (e.originalEvent || e).pointerType === 'touch') lastTouch = Date.now();
     });
-    // The on-screen keyboard makes the visual viewport smaller, but not the page.
     if (window.visualViewport) ['resize', 'scroll'].forEach(name => window.visualViewport.addEventListener(name, fitViewport));
     $overlay.on('mousedown', e => { if (e.target === $overlay[0]) close(); });
     $input.on('input', () => { cancelAsk(); selected = 0; actionSel = 0; render($input.val()); });
@@ -392,7 +391,6 @@
       $text.append($acts);
     }
     // mousemove: mouseenter also fires when the list redraws under a still pointer.
-    // A tap selects in mousedown, and only the action buttons run an action.
     return $li.on('mousemove', () => { if (!touching() && !asking && selected !== i) { selected = i; actionSel = 0; render($input.val()); } })
       .on('mousedown', e => {
         e.preventDefault();
@@ -493,7 +491,6 @@
     if (isHotkey(e)) { e.preventDefault(); e.stopPropagation(); isOpen() ? close() : open(); }
   }, true);
 
-  // Our own element: Unraid's scripts fade and scroll on its .back_to_top and .move_to_end classes.
   function addTouchButton() {
     const $up = $('.back_to_top').first(), $down = $('.move_to_end').first();
     const $btn = $('<a href="#" class="omnisearch-touch" role="button">').attr({ title: t('search'), 'aria-label': t('search') })
@@ -501,7 +498,6 @@
       // iOS shows the keyboard only when the focus happens inside the tap handler.
       .on('click', e => { e.preventDefault(); open(); });
     if (!$up.length || !$down.length) { $('body').append($btn); return; }
-    // Themes move the arrows, so follow their position. The button takes the first slot that has no arrow.
     const shown = $arrow => $arrow.css('display') !== 'none';
     function place() {
       const first = parseFloat($down.css('right')), second = parseFloat($up.css('right'));

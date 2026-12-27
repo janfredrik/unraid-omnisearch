@@ -862,8 +862,8 @@ test('on-screen keyboard: the box follows the visible part of the screen', async
 
 test('touch: a tap on another row drops the question', async () => {
   const t = boot({ cache: { items: [ITEMS[0], VM_RUNNING], favorites: ['container:plex', 'vm:Win 11'], unavailable: [] } });
-  t.w.omnisearch.open(); t.type('n');
-  if (t.titles().length < 2) t.type('');
+  t.w.omnisearch.open();
+  eq(t.titles(), ['plex', 'Win 11'], 'the two favorites show');
   const press = el => { el.dispatchEvent(Object.assign(new t.w.Event('pointerdown', { bubbles: true }), { pointerType: 'touch' })); el.dispatchEvent(new t.w.MouseEvent('mousedown', { bubbles: true, cancelable: true })); };
   press(t.w.document.querySelectorAll('#omni-overlay .omni-action')[2]);
   ok(t.question(), 'question shows');

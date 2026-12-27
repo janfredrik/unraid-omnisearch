@@ -121,14 +121,12 @@
 #omni-overlay .omni-settings:hover { background: var(--omni-hover); color: var(--omni-text); }
 #omni-overlay .omni-settings:hover .fa { transform: rotate(60deg); }
 
-/* In line with Unraid's Back To Top and Move To End arrows. The script sets right and bottom from theirs. */
 .omnisearch-touch {
   display: none; position: fixed; right: 12px; bottom: 24px; z-index: 999;
   color: var(--red-800, #e22828); font-size: 2.5rem; text-decoration: none; -webkit-tap-highlight-color: transparent;
   transition: right .2s ease;
 }
 @media (pointer: coarse) { .omnisearch-touch { display: block; } }
-/* A 44px tap area. It stops at the right edge of the icon, so it does not cover the arrows. */
 .omnisearch-touch::before { content: ""; position: absolute; right: 0; bottom: -8px; width: 44px; height: 44px; }
 .omnisearch-touch .fa-search {
   position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
@@ -247,16 +245,13 @@
   .omnisearch-touch { transition: none; }
 }
 
-/* Touch screens have no keys to push. */
 @media (pointer: coarse) {
   #omni-overlay .omni-key-hint, #omni-overlay .omni-keys, #omni-overlay .omni-sub-keys, #omni-overlay .omni-ask-yes .omni-kbd { display: none; }
   #omni-overlay .omni-hint { justify-content: flex-end; padding-top: 3px; padding-bottom: 3px; }
-  /* The script sets --omni-view-* to the part of the screen that the on-screen keyboard does not cover. */
   #omni-overlay .omni-box { top: calc(var(--omni-view-top, 0px) + 8px); max-height: calc(var(--omni-view-height, 100vh) - 16px); }
   #omni-overlay .omni-results { overscroll-behavior: contain; }
 }
 
-/* Narrow screens: the state goes next to the title, and the subtitle or the actions get the full width below. */
 @media (max-width: 640px) {
   #omni-overlay .omni-item:not(.omni-asking) { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto auto; column-gap: 10px; row-gap: 2px; }
   #omni-overlay .omni-item:not(.omni-asking) .omni-text { display: contents; }
