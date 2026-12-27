@@ -13,7 +13,10 @@
   const t = (key, ...args) => (STRINGS[key] || key).replace(/%(\d)/g, (m, n) => args[n - 1] ?? m);
 
   let items = [], byId = {}, favorites = [], unavailable = [], loading = null;
-  let isOpenNow = false;
+  let isOpenNow = false, lastTouch = 0;
+  // Browsers send mouse events after a tap, and some also send pointer events that say "mouse". Go by the time of the last touch.
+  const TOUCH_MOUSE_MS = 1000;
+  const touching = () => Date.now() - lastTouch < TOUCH_MOUSE_MS;
   let favWrites = 0, favFailed = false;
   let confirmed = [];
   let results = [], resultActs = [], selected = 0, actionSel = 0;
@@ -297,10 +300,21 @@
       .on('mousedown', e => e.preventDefault())
       .on('click', () => close())
       .appendTo($footer);
+    $overlay.on('touchstart touchend pointerdown', e => {
+      if (e.type !== 'pointerdown' || (e.originalEvent || e).pointerType === 'touch') lastTouch = Date.now();
+    });
+    if (window.visualViewport) ['resize', 'scroll'].forEach(name => window.visualViewport.addEventListener(name, fitViewport));
     $overlay.on('mousedown', e => { if (e.target === $overlay[0]) close(); });
     $input.on('input', () => { cancelAsk(); selected = 0; actionSel = 0; render($input.val()); });
     $input.on('keydown', onKey);
     $('body').append($overlay);
+  }
+
+  function fitViewport() {
+    const v = window.visualViewport;
+    if (!v || !isOpen()) return;
+    $overlay[0].style.setProperty('--omni-view-top', v.offsetTop + 'px');
+    $overlay[0].style.setProperty('--omni-view-height', v.height + 'px');
   }
 
   function heading(text, $extra) {
@@ -334,7 +348,7 @@
 
   function askRow(it, i) {
     const { a, phase } = asking, question = t(a.confirm, it.title);
-    const detail = STRINGS[a.confirm + 'Detail'] ? t(a.confirm + 'Detail', it.title) : t('confirmHint');
+    const hasDetail = Boolean(STRINGS[a.confirm + 'Detail']), detail = hasDetail ? t(a.confirm + 'Detail', it.title) : t('confirmHint');
     const $li = $('<li class="omni-item omni-asking" role="option">').toggleClass('omni-selected', i === selected)
       .toggleClass('omni-asking-enter', phase === 'enter').toggleClass('omni-asking-leave', phase === 'leave')
       .attr('aria-label', question + ' ' + detail);
@@ -343,7 +357,7 @@
     $('<button type="button" class="omni-ask-cancel">').attr({ title: t('cancel') + ' (Esc)', 'aria-label': t('cancel') })
       .append('<i class="fa fa-times" aria-hidden="true"></i>').on('mousedown', press(() => cancelAsk(true))).appendTo($li);
     $('<span class="omni-text omni-ask-text">').append($('<span class="omni-title">').text(question),
-      $('<span class="omni-sub">').text(detail)).appendTo($li);
+      $('<span class="omni-sub">').toggleClass('omni-sub-keys', !hasDetail).text(detail)).appendTo($li);
     $('<button type="button" class="omni-ask-yes">').text(a.label).append(' ', $('<kbd class="omni-kbd omni-kbd-small">').text('Enter'))
       .on('mousedown', press(answer)).appendTo($li);
     return $li.on('mousedown', e => e.preventDefault());
@@ -377,8 +391,15 @@
       $text.append($acts);
     }
     // mousemove: mouseenter also fires when the list redraws under a still pointer.
-    return $li.on('mousemove', () => { if (!asking && selected !== i) { selected = i; actionSel = 0; render($input.val()); } })
-      .on('mousedown', e => { e.preventDefault(); if (acts.length) run(it, acts[0]); });
+    return $li.on('mousemove', () => { if (!touching() && !asking && selected !== i) { selected = i; actionSel = 0; render($input.val()); } })
+      .on('mousedown', e => {
+        e.preventDefault();
+        if (touching() && acts.length !== 1) {
+          if (i !== selected) { cancelAsk(false); selected = i; actionSel = 0; render($input.val()); }
+          return;
+        }
+        if (acts.length) run(it, acts[0]);
+      });
   }
 
   function render(query) {
@@ -453,6 +474,7 @@
     if (!$overlay) build();
     if ($('[role="modal"]').is(':visible') || $('.sweet-alert').is(':visible')) return;
     $overlay.show(); isOpenNow = true;
+    fitViewport();
     $input.val('').trigger('focus');
     selected = 0; actionSel = 0;
     setStatus('');
@@ -468,6 +490,25 @@
     // Capture phase, so this runs before the webGui's own handlers (GUI Search also uses Ctrl+K).
     if (isHotkey(e)) { e.preventDefault(); e.stopPropagation(); isOpen() ? close() : open(); }
   }, true);
+
+  function addTouchButton() {
+    const $up = $('.back_to_top').first(), $down = $('.move_to_end').first();
+    const $btn = $('<a href="#" class="omnisearch-touch" role="button">').attr({ title: t('search'), 'aria-label': t('search') })
+      .append('<i class="fa fa-circle" aria-hidden="true"></i><i class="fa fa-search" aria-hidden="true"></i>')
+      // iOS shows the keyboard only when the focus happens inside the tap handler.
+      .on('click', e => { e.preventDefault(); open(); });
+    if (!$up.length || !$down.length) { $('body').append($btn); return; }
+    const shown = $arrow => $arrow.css('display') !== 'none';
+    function place() {
+      const first = parseFloat($down.css('right')), second = parseFloat($up.css('right'));
+      $btn.css({ bottom: $down.css('bottom'), right: shown($up) ? 2 * second - first : shown($down) ? second : first });
+    }
+    place();
+    $btn.insertAfter($up);
+    const observer = new MutationObserver(place);
+    [$up[0], $down[0]].forEach(el => observer.observe(el, { attributes: true, attributeFilter: ['style', 'class'] }));
+  }
+  if (cfg.touchButton) $(addTouchButton);
 
   window.omnisearch = { open, close, reload: () => loadIndex().then(() => rerender()), parseHotkey, hotkeyFromEvent, formatHotkey, isMac: IS_MAC };
 })();

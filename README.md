@@ -38,6 +38,9 @@ Bug reports are accepted for Unraid 7.3.4 and later only. Write your Unraid vers
 | Enter | Does the selected action (the first action if you do not select one) |
 | Esc, or click outside the box | Closes the search box |
 
+On a phone or a tablet, tap the search button next to the Back To Top arrow (bottom right).
+Tap a result to select it, then tap an action. A result with only one action opens with the first tap.
+
 Omnisearch finds:
 
 | Item | Actions |
@@ -80,6 +83,7 @@ On **Settings → User Utilities → Omnisearch**:
 | Setting | Control | Function |
 |---|---|---|
 | Keyboard shortcut | Click, then push the new keys | Opens and closes Omnisearch. |
+| Mobile search button | Yes, No | Shows a search button next to the Back To Top arrow on phones and tablets. |
 | Display order | List: eye (show / hide), up and down arrows | The lists that show in an empty search box, and their order. Enter in an empty search box opens the first item of the top list. A hidden list keeps its position. Hiding Favorites also removes the stars (the saved favorites stay). Hiding Recent stops the record of opened items. |
 
 To change the shortcut, open **Settings → User Utilities → Omnisearch**, or click the cog in the search box.

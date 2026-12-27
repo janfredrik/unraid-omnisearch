@@ -10,6 +10,7 @@ $omniCfg = parse_plugin_cfg('omnisearch');
 $omniDef = omni_defaults();
 $omniAttr = fn($s) => htmlspecialchars((string)$s, ENT_QUOTES);
 $omniYesNo = fn($cfg, $list) => omni_list_shown($cfg, $list) ? 'yes' : 'no';
+$omniTouch = fn($cfg) => omni_touch_button($cfg) ? 'yes' : 'no';
 ?>
 
 <form markdown="1" id="omnisearch-settings" name="omnisearch_settings" method="POST" action="/update.php" target="progressFrame">
@@ -47,6 +48,19 @@ A list that you hide keeps its position.</p>
 :end
 </blockquote>
 
+_(Mobile search button)_:
+: <select name="TOUCH_BUTTON" class="omnisearch-settings-opt lock" data-default="<?=$omniTouch($omniDef)?>">
+  <?=mk_option($omniTouch($omniCfg), 'yes', _('Yes'))?>
+  <?=mk_option($omniTouch($omniCfg), 'no', _('No'))?>
+  </select>
+
+<blockquote class="inline_help">
+:omnisearch_settings_touch_plug:
+<p>Shows a search button next to the Back To Top arrow on phones and tablets. Tap it to open Omnisearch.</p>
+<p>The button does not show on a computer with a mouse.</p>
+:end
+</blockquote>
+
 <input type="button" id="omnisearch-settings-reset" value="_(Default)_">
 : <span class="buttons-spaced">
     <input type="submit" id="omnisearch-settings-apply" value="_(Apply)_" disabled>
@@ -61,9 +75,11 @@ $(function () {
   const saved = $hidden.val();
   // Unraid's translation markers turn quotes into HTML entities (&apos;).
   const plain = s => $('<textarea>').html(s).text();
-  const $opts = $('input.omnisearch-settings-opt'), $order = $('#omnisearch-settings-order'), $olist = $('#omnisearch-settings-order-list');
+  const $opts = $('.omnisearch-settings-opt'), $order = $('#omnisearch-settings-order'), $olist = $('#omnisearch-settings-order-list');
   const savedOpts = $opts.map((i, el) => $(el).val()).get(), savedOrder = $order.val();
   let hotkeyError = false;
+  // Class "lock" keeps Unraid from enabling Apply on every change.
+  $opts.filter('select').on('change', updateApply);
   function updateApply() {
     const changed = $hidden.val() !== saved || $order.val() !== savedOrder ||
       $opts.get().some((el, i) => $(el).val() !== savedOpts[i]);

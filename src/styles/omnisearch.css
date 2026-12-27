@@ -121,6 +121,20 @@
 #omni-overlay .omni-settings:hover { background: var(--omni-hover); color: var(--omni-text); }
 #omni-overlay .omni-settings:hover .fa { transform: rotate(60deg); }
 
+.omnisearch-touch {
+  display: none; position: fixed; right: 12px; bottom: 24px; z-index: 999;
+  color: var(--red-800, #e22828); font-size: 2.5rem; text-decoration: none; -webkit-tap-highlight-color: transparent;
+  transition: right .2s ease;
+}
+@media (pointer: coarse) { .omnisearch-touch { display: block; } }
+.omnisearch-touch::before { content: ""; position: absolute; right: 0; bottom: -8px; width: 44px; height: 44px; }
+.omnisearch-touch .fa-search {
+  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  font-size: 0.5em; color: var(--omni-surface);
+}
+/* Community Applications puts the arrows behind its panels in the same way. */
+.back_to_top_hide ~ .omnisearch-touch { z-index: 0; }
+
 #omnisearch-settings {
   --omnisearch-settings-width: 35%;
   --omnisearch-settings-label-width: 12em;   /* em because Unraid sets the root font size to 62.5% */
@@ -228,4 +242,25 @@
 @media (prefers-reduced-motion: reduce) {
   #omni-overlay .omni-asking *, #omni-overlay .omni-ask-ghost { animation: none !important; }
   #omni-overlay .omni-ask-ghost { display: none; }
+  .omnisearch-touch { transition: none; }
+}
+
+@media (pointer: coarse) {
+  #omni-overlay .omni-key-hint, #omni-overlay .omni-keys, #omni-overlay .omni-sub-keys, #omni-overlay .omni-ask-yes .omni-kbd { display: none; }
+  #omni-overlay .omni-hint { justify-content: flex-end; padding-top: 3px; padding-bottom: 3px; }
+  #omni-overlay .omni-box { top: calc(var(--omni-view-top, 0px) + 8px); max-height: calc(var(--omni-view-height, 100vh) - 16px); }
+  #omni-overlay .omni-results { overscroll-behavior: contain; }
+}
+
+@media (max-width: 640px) {
+  #omni-overlay .omni-item:not(.omni-asking) { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto auto; column-gap: 10px; row-gap: 2px; }
+  #omni-overlay .omni-item:not(.omni-asking) .omni-text { display: contents; }
+  #omni-overlay .omni-icon { grid-area: 1 / 1; }
+  #omni-overlay .omni-item:not(.omni-asking) .omni-title { grid-area: 1 / 2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #omni-overlay .omni-state { grid-area: 1 / 3; }
+  #omni-overlay .omni-star { grid-area: 1 / 4; }
+  #omni-overlay .omni-item:not(.omni-asking) .omni-sub, #omni-overlay .omni-actions { grid-area: 2 / 2 / auto / -1; }
+  #omni-overlay .omni-actions { flex-wrap: wrap; height: auto; padding: 2px 0; overflow: visible; }
+  #omni-overlay .omni-action { height: 30px; line-height: 28px; padding: 0 12px; }
+  #omni-overlay .omni-asking .omni-sub { height: auto; line-height: 1.4; white-space: normal; }
 }

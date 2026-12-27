@@ -15,8 +15,8 @@ const eq = (a, b, msg) => ok(JSON.stringify(a) === JSON.stringify(b), `${msg}: $
 const tests = [];
 const test = (name, fn) => tests.push([name, fn]);
 
-function boot({ cache, recent, cfg = {} } = {}) {
-  const dom = new JSDOM('<!DOCTYPE html><body></body>', { url: 'http://tower.local/Dashboard', runScripts: 'outside-only', pretendToBeVisual: true });
+function boot({ cache, recent, cfg = {}, body = '' } = {}) {
+  const dom = new JSDOM(`<!DOCTYPE html><body>${body}</body>`, { url: 'http://tower.local/Dashboard', runScripts: 'outside-only', pretendToBeVisual: true });
   const w = dom.window;
   if (cache) w.localStorage.setItem('omnisearch.index.v2', JSON.stringify(cache));
   if (recent) w.localStorage.setItem('omnisearch.recent', JSON.stringify(recent));
@@ -777,6 +777,104 @@ test('no id or class that Unraid gives its own elements: the Plugins page row of
   const js = fs.readFileSync(OMNI, 'utf8');
   eq([...css.matchAll(/#omnisearch(?![-\w])/g)].length, 0, 'the stylesheet does not select #omnisearch');
   eq([...js.matchAll(/id=["']omnisearch["']/g)].length, 0, 'the script makes no element with id "omnisearch"');
+});
+
+test('mobile search button: opens the search box and is not one of the Unraid arrows', async () => {
+  const t = boot({ cfg: { touchButton: true }, body: '<a class="move_to_end" style="right: 12px; bottom: 30px"></a><a class="back_to_top" style="right: 40px"></a>' });
+  await t.settle();
+  const btn = t.q('.back_to_top + .omnisearch-touch');
+  ok(btn, 'after the arrows');
+  eq(btn.className, 'omnisearch-touch', 'no Unraid arrow class');
+  eq(btn.style.bottom, '30px', 'same height as the arrows');
+  const click = new t.w.MouseEvent('click', { bubbles: true, cancelable: true });
+  btn.dispatchEvent(click);
+  ok(click.defaultPrevented, 'the page does not jump to the top');
+  ok(t.w.document.activeElement === t.q('#omni-overlay .omni-input'), 'the search input has the focus');
+});
+
+test('mobile search button: takes the slot of an arrow that does not show', async () => {
+  const t = boot({ cfg: { touchButton: true }, body: '<a class="move_to_end" style="right: 12px; display: none"></a><a class="back_to_top" style="right: 40px; display: none"></a>' });
+  await t.settle();
+  const right = () => t.q('.omnisearch-touch').style.right, show = async (sel, on) => { t.q(sel).style.display = on ? 'inline' : 'none'; await t.settle(); };
+  eq(right(), '12px', 'no arrows');
+  await show('.move_to_end', true); eq(right(), '40px', 'down arrow only');
+  await show('.back_to_top', true); eq(right(), '68px', 'both arrows');
+  await show('.back_to_top', false); eq(right(), '40px', 'back at the top');
+});
+
+test('confirm: only the text about keys is marked as a key hint', async () => {
+  for (const [it, action, keys] of [[ITEMS[0], 2, true], [VM_RUNNING, 2, false]]) {
+    const t = boot({ cache: { items: [it], favorites: [], unavailable: [] } });
+    t.w.omnisearch.open(); t.type(it.title);
+    t.w.document.querySelectorAll('#omni-overlay .omni-action')[action].dispatchEvent(new t.w.MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+    eq(Boolean(t.q('#omni-overlay .omni-asking .omni-sub-keys')), keys, it.title);
+  }
+});
+
+test('touch: a tap on a row selects it, and only the action buttons run', async () => {
+  const second = item('container:plexpy', 'plexpy', { state: 'running', cid: 'def456', url: 'http://q', actions: [Object.assign({}, CT_ACTIONS[0], { url: 'http://q' }), ...CT_ACTIONS.slice(1)] });
+  const t = boot({ cache: { items: [ITEMS[0], second, item('container:plexweb', 'plexweb', { actions: [{ id: 'webui', label: 'Open WebUI', url: 'http://r', newTab: true }] })], favorites: [], unavailable: [] } });
+  t.w.omnisearch.open(); t.type('plex');
+  const input = (i, type, t2 = t) => {
+    const t = t2;
+    const el = t.w.document.querySelectorAll('#omni-overlay .omni-item')[i];
+    el.dispatchEvent(Object.assign(new t.w.Event('pointerdown', { bubbles: true }), { pointerType: type }));
+    for (const name of ['mousemove', 'mousedown']) t.w.document.querySelectorAll('#omni-overlay .omni-item')[i].dispatchEvent(new t.w.MouseEvent(name, { bubbles: true, cancelable: true }));
+  };
+  const at = title => t.titles().indexOf(title);
+  input(at('plexpy'), 'touch');
+  eq([t.selected(), t.w.opened], ['plexpy', []], 'first tap selects only');
+  eq(t.w.document.querySelectorAll('#omni-overlay .omni-action').length, 3, 'its actions show');
+  input(at('plexpy'), 'touch');
+  eq(t.w.opened, [], 'a second tap on the row runs nothing');
+  const button = t.q('#omni-overlay .omni-action');
+  button.dispatchEvent(new t.w.Event('touchstart', { bubbles: true }));
+  button.dispatchEvent(new t.w.MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+  eq(t.w.opened, ['http://q'], 'a tap on the action runs it');
+  t.w.omnisearch.open(); t.type('plex'); input(0, 'touch');
+  eq(t.w.opened, ['http://q'], 'the top row, selected from the start, runs nothing');
+  t.w.omnisearch.open(); t.type('plex'); input(at('plexweb'), 'touch');
+  eq(t.w.opened, ['http://q', 'http://r'], 'a row with one action opens with one tap');
+  const m = boot({ cache: { items: [ITEMS[0], second], favorites: [], unavailable: [] } });
+  m.w.omnisearch.open(); m.type('plex'); input(m.titles().indexOf('plexpy'), 'mouse', m);
+  eq(m.w.opened, ['http://q'], 'a mouse click still runs at once');
+});
+
+test('touch: a pointer event that says "mouse" after a tap does not make it a click', async () => {
+  const t = boot({ cache: { items: [ITEMS[0], VM_RUNNING], favorites: [], unavailable: [] } });
+  t.w.omnisearch.open(); t.type('plex');
+  const el = t.q('#omni-overlay .omni-item');
+  el.dispatchEvent(new t.w.Event('touchstart', { bubbles: true }));
+  el.dispatchEvent(Object.assign(new t.w.Event('pointerdown', { bubbles: true }), { pointerType: 'mouse' }));
+  for (const name of ['mousemove', 'mousedown']) el.dispatchEvent(new t.w.MouseEvent(name, { bubbles: true, cancelable: true }));
+  eq(t.w.opened, [], 'nothing ran');
+});
+
+test('on-screen keyboard: the box follows the visible part of the screen', async () => {
+  const t = boot();
+  const view = t.w.visualViewport = Object.assign(new t.w.EventTarget(), { offsetTop: 0, height: 664 });
+  t.w.omnisearch.open();
+  const css = () => ['top', 'height'].map(k => t.q('#omni-overlay').style.getPropertyValue('--omni-view-' + k));
+  eq(css(), ['0px', '664px'], 'open');
+  Object.assign(view, { offsetTop: 40, height: 330 }); view.dispatchEvent(new t.w.Event('resize'));
+  eq(css(), ['40px', '330px'], 'keyboard shows');
+});
+
+test('touch: a tap on another row drops the question', async () => {
+  const t = boot({ cache: { items: [ITEMS[0], VM_RUNNING], favorites: ['container:plex', 'vm:Win 11'], unavailable: [] } });
+  t.w.omnisearch.open();
+  eq(t.titles(), ['plex', 'Win 11'], 'the two favorites show');
+  const press = el => { el.dispatchEvent(Object.assign(new t.w.Event('pointerdown', { bubbles: true }), { pointerType: 'touch' })); el.dispatchEvent(new t.w.MouseEvent('mousedown', { bubbles: true, cancelable: true })); };
+  press(t.w.document.querySelectorAll('#omni-overlay .omni-action')[2]);
+  ok(t.question(), 'question shows');
+  press(t.w.document.querySelector('#omni-overlay .omni-item:not(.omni-asking)'));
+  eq([t.question(), t.server.posts.length], [null, 0], 'question gone, nothing ran');
+});
+
+test('mobile search button: off, and without the Unraid arrows', async () => {
+  const off = boot({ cfg: { touchButton: false } }), alone = boot({ cfg: { touchButton: true } });
+  await off.settle(); await alone.settle();
+  eq([Boolean(off.q('.omnisearch-touch')), Boolean(alone.q('.omnisearch-touch'))], [false, true], 'off, alone');
 });
 
 test('every string key the script uses exists in en_US.json', async () => {
